@@ -1,4 +1,4 @@
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = "https://leafguard-ai-frontend.vercel.app";
 
 const authModal = document.getElementById("auth-modal");
 const tabLogin = document.getElementById("tab-login");
