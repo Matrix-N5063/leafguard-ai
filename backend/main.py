@@ -3,7 +3,7 @@ import json
 import hashlib
 from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from google import genai
@@ -33,8 +33,6 @@ async def lifespan(app: FastAPI):
     if api_key:
         ai_client = genai.Client(api_key=api_key)
         print("✅ Connected to Trained Gemini Vision AI API!")
-    else:
-        print("⚠️ GEMINI_API_KEY missing in backend/.env")
 
     db_url = os.getenv("DATABASE_URL")
     if db_url:
@@ -47,12 +45,19 @@ async def lifespan(app: FastAPI):
                         id SERIAL PRIMARY KEY,
                         name TEXT,
                         email TEXT UNIQUE NOT NULL,
-                        password_hash TEXT NOT NULL
+                        password_hash TEXT NOT NULL,
+                        scan_count INTEGER DEFAULT 0,
+                        last_login TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
+                cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS scan_count INTEGER DEFAULT 0")
+                cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS scan_history (
                         id SERIAL PRIMARY KEY,
+                        user_name TEXT,
+                        user_email TEXT,
                         filename TEXT,
                         disease TEXT,
                         confidence REAL,
@@ -61,10 +66,12 @@ async def lifespan(app: FastAPI):
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
+                cur.execute("ALTER TABLE scan_history ADD COLUMN IF NOT EXISTS user_name TEXT")
+                cur.execute("ALTER TABLE scan_history ADD COLUMN IF NOT EXISTS user_email TEXT")
                 cur.execute("ALTER TABLE scan_history ADD COLUMN IF NOT EXISTS organic TEXT")
                 cur.execute("ALTER TABLE scan_history ADD COLUMN IF NOT EXISTS chemical TEXT")
             conn.commit()
-            print("✅ Connected to Neon PostgreSQL!")
+            print("✅ Connected to Neon PostgreSQL with User Tracking!")
         finally:
             db_pool.putconn(conn)
     yield
@@ -92,7 +99,7 @@ async def register_user(req: AuthRequest):
                 raise HTTPException(status_code=400, detail="Email already registered. Please sign in.")
             display_name = req.name or req.email.split("@")[0]
             cur.execute(
-                "INSERT INTO users (name, email, password_hash) VALUES (%s, %s, %s)",
+                "INSERT INTO users (name, email, password_hash, scan_count, last_login) VALUES (%s, %s, %s, 0, CURRENT_TIMESTAMP)",
                 (display_name, req.email, hash_pw(req.password))
             )
         conn.commit()
@@ -114,14 +121,20 @@ async def login_user(req: AuthRequest):
             row = cur.fetchone()
             if not row:
                 raise HTTPException(status_code=401, detail="Invalid email or password.")
-            return {"name": row[0], "email": row[1]}
+            cur.execute("UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE email = %s", (req.email,))
+        conn.commit()
+        return {"name": row[0], "email": row[1]}
     finally:
         db_pool.putconn(conn)
 
 @app.post("/predict")
-async def predict_leaf(file: UploadFile = File(...)):
+async def predict_leaf(
+    file: UploadFile = File(...),
+    user_email: str = Form("anonymous"),
+    user_name: str = Form("Guest")
+):
     if not ai_client:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not configured in backend/.env")
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY not configured")
     try:
         image_bytes = await file.read()
         mime_type = file.content_type or "image/jpeg"
@@ -154,8 +167,13 @@ async def predict_leaf(file: UploadFile = File(...)):
             try:
                 with conn.cursor() as cur:
                     cur.execute(
-                        "INSERT INTO scan_history (filename, disease, confidence, organic, chemical) VALUES (%s, %s, %s, %s, %s)",
-                        (file.filename, disease, confidence, organic, chemical)
+                        """INSERT INTO scan_history (user_name, user_email, filename, disease, confidence, organic, chemical)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                        (user_name, user_email, file.filename, disease, confidence, organic, chemical)
+                    )
+                    cur.execute(
+                        "UPDATE users SET scan_count = COALESCE(scan_count, 0) + 1 WHERE email = %s",
+                        (user_email,)
                     )
                 conn.commit()
             finally:
@@ -175,24 +193,34 @@ async def predict_leaf(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/history")
-async def get_history():
+async def get_history(user_email: str = None):
     if not db_pool:
         return {"history": []}
     conn = db_pool.getconn()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT id, filename, disease, confidence, organic, chemical, created_at FROM scan_history ORDER BY id DESC LIMIT 15")
+            if user_email:
+                cur.execute(
+                    "SELECT id, user_name, user_email, filename, disease, confidence, organic, chemical, created_at FROM scan_history WHERE user_email = %s ORDER BY id DESC LIMIT 20",
+                    (user_email,)
+                )
+            else:
+                cur.execute(
+                    "SELECT id, user_name, user_email, filename, disease, confidence, organic, chemical, created_at FROM scan_history ORDER BY id DESC LIMIT 20"
+                )
             rows = cur.fetchall()
             return {
                 "history": [
                     {
                         "id": r[0],
-                        "filename": r[1],
-                        "disease": r[2],
-                        "confidence": r[3],
-                        "organic": r[4] or "Isolate plant and apply organic neem oil spray.",
-                        "chemical": r[5] or "Apply copper-based fungicide if symptoms spread.",
-                        "timestamp": str(r[6]).split(".")[0]
+                        "user_name": r[1] or "Guest",
+                        "user_email": r[2] or "anonymous",
+                        "filename": r[3],
+                        "disease": r[4],
+                        "confidence": r[5],
+                        "organic": r[6] or "Isolate plant and apply organic neem oil spray.",
+                        "chemical": r[7] or "Apply copper-based fungicide if symptoms spread.",
+                        "timestamp": str(r[8]).split(".")[0]
                     }
                     for r in rows
                 ]
