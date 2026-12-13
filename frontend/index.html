@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LeafGuard AI - Instant AI Plant & Leaf Disease Detection</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-overlay"></div>
+
+  <!-- LOGIN / SIGNUP GATE OVERLAY -->
+  <div class="modal-backdrop" id="auth-modal">
+    <div class="spatial-glass modal-card">
+      <div class="modal-header">
+        <div class="logo-orb">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M17 3C11.5 3 5 6.5 4 14C3.5 17.5 5 20 5 20C5 20 8.5 19.5 12 18C18.5 15 21 8.5 21 3C19.5 3 18.2 3 17 3Z" fill="#ffffff"/>
+          </svg>
+        </div>
+        <h2 id="auth-title">Sign In to LeafGuard AI</h2>
+        <p id="auth-subtitle">Access instant AI crop diagnostics and your saved scan history.</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="tab-btn active" id="tab-login">Sign In</button>
+        <button type="button" class="tab-btn" id="tab-register">Create Account</button>
+      </div>
+
+      <form id="auth-form">
+        <div class="input-group hidden" id="name-group">
+          <label>Full Name</label>
+          <input type="text" id="auth-name" placeholder="e.g. Ramesh Kumar" />
+        </div>
+        <div class="input-group">
+          <label>Email Address</label>
+          <input type="email" id="auth-email" required placeholder="farmer@example.com" />
+        </div>
+        <div class="input-group">
+          <label>Password</label>
+          <input type="password" id="auth-password" required placeholder="••••••••" />
+        </div>
+        <p class="auth-error" id="auth-error"></p>
+        <button type="submit" class="btn-green full-width" id="auth-submit-btn">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS MODAL -->
+  <div class="modal-backdrop hidden" id="how-modal">
+    <div class="spatial-glass modal-card how-modal-card">
+      <div class="history-top">
+        <div>
+          <span class="kicker" style="margin-bottom: 4px;">3-STEP AI WORKFLOW</span>
+          <h2>How LeafGuard AI Works</h2>
+          <p>From a single leaf photo to verified organic &amp; chemical care</p>
+        </div>
+        <button type="button" class="btn-glass" id="close-how-btn">✕ Close</button>
+      </div>
+
+      <div class="how-steps-list">
+        <div class="how-step-row">
+          <div class="step-badge">1</div>
+          <div class="how-step-info">
+            <h3>Snap or Upload a Leaf Photo</h3>
+            <p>Upload any crop leaf photo to open the interactive AI Diagnosis Stream without altering the main showcase.</p>
+          </div>
+        </div>
+        <div class="how-step-row">
+          <div class="step-badge green-badge">2</div>
+          <div class="how-step-info">
+            <h3>Real-Time YOLO Lesion Detection</h3>
+            <p>Our neural network locates infected spots, draws bounding boxes, and calculates a confidence score in seconds.</p>
+          </div>
+        </div>
+        <div class="how-step-row">
+          <div class="step-badge amber-badge">3</div>
+          <div class="how-step-info">
+            <h3>Conversational Care &amp; Saved History</h3>
+            <p>Review organic and chemical treatments in a scrollable chat feed, with every scan stored in your database.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- USER SCAN HISTORY MODAL -->
+  <div class="modal-backdrop hidden" id="history-modal">
+    <div class="spatial-glass modal-card history-modal-card">
+      <div class="history-top">
+        <div>
+          <h2>Your Scan History</h2>
+          <p id="history-user-label">Saved diagnoses &amp; treatment logs</p>
+        </div>
+        <button type="button" class="btn-glass" id="close-history-btn">✕ Close</button>
+      </div>
+      <div class="history-list" id="history-list">
+        <p class="empty-msg">No scans recorded yet.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN PAGE WRAPPER -->
+  <div class="page-wrapper">
+    <header class="navbar spatial-glass">
+      <div class="logo">
+        <div class="logo-orb">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M17 3C11.5 3 5 6.5 4 14C3.5 17.5 5 20 5 20C5 20 8.5 19.5 12 18C18.5 15 21 8.5 21 3C19.5 3 18.2 3 17 3Z" fill="#ffffff"/>
+          </svg>
+        </div>
+        <span>LeafGuard AI</span>
+      </div>
+
+      <nav class="nav-links">
+        <a href="#" class="active" id="nav-home">Home</a>
+        <a href="#" id="open-how-link">How It Works</a>
+        <a href="#" id="open-chat-link">AI Scanner Chat</a>
+        <a href="#" id="open-history-link">My History</a>
+      </nav>
+
+      <div class="auth-buttons">
+        <span class="user-chip" id="user-greeting">Guest</span>
+        <button type="button" class="btn-glass" id="history-btn">History</button>
+        <button type="button" class="btn-green" id="logout-btn">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: STATIC HERO SHOWCASE (Never Altered by User Uploads) -->
+    <main class="hero" id="hero-section">
+      <div class="hero-left">
+        <span class="kicker">AI BOTANICAL DIAGNOSTICS</span>
+        <h1>Instant AI Plant &amp; Leaf<br>Disease Detection</h1>
+        <p class="subtitle">
+          Upload a photo of a plant leaf to launch an interactive AI diagnosis<br>
+          session with bounding-box detection and verified care plans.
+        </p>
+
+        <div class="spatial-glass upload-zone" id="drop-zone">
+          <div class="upload-inner">
+            <div class="icon-circle">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+            </div>
+
+            <p class="drop-text">
+              Drag and drop your leaf photo here, or <span id="browse-link">browse files</span>
+            </p>
+
+            <input type="file" id="file-input" accept="image/*" hidden />
+
+            <button type="button" class="btn-green upload-cta" id="upload-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              Upload Leaf Photo
+            </button>
+
+            <small class="file-hint">Opens AI Diagnosis Feed • Supports JPG, PNG up to 10MB</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Permanent Static Sample Showcase Card -->
+      <div class="hero-right">
+        <div class="preview-wrapper">
+          <div class="spatial-glass preview-card">
+            <div class="image-frame">
+              <img src="leaf.png" alt="Tomato Leaf Sample" />
+              <span class="leaf-label">Tomato Leaf</span>
+
+              <div class="yolo-box box-1"></div>
+              <div class="yolo-box box-2"></div>
+              <div class="yolo-box box-3"></div>
+              <div class="yolo-box box-4"></div>
+
+              <div class="reticle top-right-reticle"></div>
+              <div class="reticle bottom-right-reticle"></div>
+            </div>
+          </div>
+
+          <div class="floating-pill warning-pill">
+            <div class="pill-dot warn-dot">⚠️</div>
+            <div class="warn-text">
+              <strong>Early Blight Detected</strong>
+              <span>Action required</span>
+            </div>
+          </div>
+
+          <div class="floating-pill confidence-pill">
+            98.4% Confidence
+          </div>
+
+          <div class="floating-pill treatment-pill">
+            <div class="pill-dot rx-dot">🧪</div>
+            <div class="rx-text">
+              <strong>Organic:</strong> Prune lower leaves; neem oil.<br>
+              <strong>Chemical:</strong> Copper-based fungicide.
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW 2: SCROLLABLE AI DIAGNOSIS CHAT WORKSPACE (Like ChatGPT / Google AI) -->
+    <section class="chat-workspace hidden" id="chat-workspace">
+      <div class="chat-header-bar spatial-glass">
+        <div class="chat-header-left">
+          <button type="button" class="btn-glass" id="back-home-btn">← Back to Home</button>
+          <div>
+            <h2>LeafGuard AI Diagnosis Stream</h2>
+            <small>Upload multiple leaves below for instant YOLO analysis</small>
+          </div>
+        </div>
+        <button type="button" class="btn-glass" id="clear-chat-btn">Clear Session</button>
+      </div>
+
+      <!-- Scrollable Conversation Feed -->
+      <div class="chat-feed spatial-glass" id="chat-feed">
+        <div class="ai-welcome-msg">
+          <div class="logo-orb small-orb">🌿</div>
+          <p>Ready to analyze your crops! Upload a leaf photo below to receive bounding-box detection and organic/chemical treatment steps.</p>
+        </div>
+      </div>
+
+      <!-- Sticky Bottom Chat Composer Bar -->
+      <div class="chat-composer spatial-glass" id="chat-drop-zone">
+        <button type="button" class="btn-green composer-upload-btn" id="chat-upload-btn">
+          📷 Attach Leaf Photo
+        </button>
+        <input type="text" id="chat-note-input" placeholder="Optional note (e.g., 'Tomato lower leaf, yellow spots')..." />
+        <button type="button" class="btn-glass" id="chat-send-btn">Analyze ↗</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
