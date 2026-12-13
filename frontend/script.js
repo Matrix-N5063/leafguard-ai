@@ -1,4 +1,4 @@
-const API_BASE = "https://onrender.com";
+const API_BASE = "https://leafguard-ai-mjim.onrender.com";
 
 const authModal = document.getElementById("auth-modal");
 const tabLogin = document.getElementById("tab-login");
